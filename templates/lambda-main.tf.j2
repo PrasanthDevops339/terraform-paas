@@ -1,0 +1,137 @@
+# ========================================
+# Lambda Function Deployment
+# Generated from: {{ deployment.name }}
+# Service Type: {{ deployment.service_type }}
+# Environment: {{ deployment.environment }}
+# ========================================
+
+module "lambda_function" {
+  source = "git::https://github.com/PrasanthDevops339/AWS-Terraform-Playground.git//Terrafrom-AWS-Prasanth/terraform-aws-lambda?ref=main"
+  
+  create_lambda_function = true
+  
+  # Function Configuration
+  lambda_name        = "{{ lambda.function_name }}"
+  lambda_description = "{{ lambda.description }}"
+  runtime            = "{{ lambda.runtime }}"
+  lambda_handler     = "{{ lambda.handler }}"
+  
+  # Resource Configuration
+  memory_size                    = {{ lambda.memory_size }}
+  timeout                        = {{ lambda.timeout }}
+  {% if lambda.reserved_concurrent_executions %}
+  reserved_concurrent_executions = {{ lambda.reserved_concurrent_executions }}
+  {% endif %}
+  
+  # Code Configuration
+  {% if lambda.code.script_path %}
+  lambda_script = "{{ lambda.code.script_path }}"
+  {% elif lambda.code.script_dir %}
+  lambda_script_dir = "{{ lambda.code.script_dir }}"
+  {% elif lambda.code.image_uri %}
+  image_uri    = "{{ lambda.code.image_uri }}"
+  package_type = "Image"
+  {% endif %}
+  
+  # IAM Role
+  lambda_role_arn = "{{ lambda.iam.role_arn }}"
+  
+  # Environment Variables
+  {% if lambda.environment and lambda.environment.variables %}
+  environment_variables = {
+    {% for key, value in lambda.environment.variables.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+  {% endif %}
+  
+  # VPC Configuration
+  {% if lambda.vpc %}
+  vpc_config = {
+    subnet_ids = [
+      {% for subnet in lambda.vpc.subnet_ids %}
+      "{{ subnet }}"{{ "," if not loop.last else "" }}
+      {% endfor %}
+    ]
+    security_group_ids = [
+      {% for sg in lambda.vpc.security_group_ids %}
+      "{{ sg }}"{{ "," if not loop.last else "" }}
+      {% endfor %}
+    ]
+  }
+  {% endif %}
+  
+  # Layers
+  {% if lambda.layers %}
+  layers = [
+    {% for layer in lambda.layers %}
+    "{{ layer }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  {% endif %}
+  
+  # Dead Letter Queue
+  {% if lambda.dlq %}
+  dead_letter_config = {
+    target_arn = "{{ lambda.dlq.target_arn }}"
+  }
+  {% endif %}
+  
+  # KMS Encryption
+  {% if lambda.kms_key_arn %}
+  kms_key_arn = "{{ lambda.kms_key_arn }}"
+  {% endif %}
+  
+  # Tags
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+# CloudWatch Log Group for Lambda
+resource "aws_cloudwatch_log_group" "lambda_logs" {
+  name              = "/aws/lambda/{{ lambda.function_name }}"
+  retention_in_days = 14
+  
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+{% if lambda.triggers %}
+# Event Triggers
+{% for trigger in lambda.triggers %}
+{% if trigger.type == 'cloudwatch_event' %}
+resource "aws_cloudwatch_event_rule" "lambda_trigger_{{ loop.index }}" {
+  name                = "{{ lambda.function_name }}-trigger-{{ loop.index }}"
+  description         = "Trigger for {{ lambda.function_name }}"
+  schedule_expression = "{{ trigger.schedule }}"
+  is_enabled          = {{ trigger.enabled | lower }}
+  
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+resource "aws_cloudwatch_event_target" "lambda_target_{{ loop.index }}" {
+  rule      = aws_cloudwatch_event_rule.lambda_trigger_{{ loop.index }}.name
+  target_id = "{{ lambda.function_name }}"
+  arn       = module.lambda_function.lambda_function_arn
+}
+
+resource "aws_lambda_permission" "allow_cloudwatch_{{ loop.index }}" {
+  statement_id  = "AllowExecutionFromCloudWatch{{ loop.index }}"
+  action        = "lambda:InvokeFunction"
+  function_name = module.lambda_function.lambda_function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.lambda_trigger_{{ loop.index }}.arn
+}
+{% endif %}
+{% endfor %}
+{% endif %}

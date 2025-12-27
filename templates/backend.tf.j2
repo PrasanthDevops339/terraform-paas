@@ -1,0 +1,30 @@
+terraform {
+  required_version = ">= 1.0"
+  
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+  
+  backend "s3" {
+    bucket         = "{{ backend.bucket }}"
+    key            = "{{ backend.key }}"
+    region         = "{{ backend.region }}"
+    dynamodb_table = "{{ backend.dynamodb_table }}"
+    encrypt        = true
+  }
+}
+
+provider "aws" {
+  region = "{{ deployment.region }}"
+  
+  default_tags {
+    tags = {
+      {% for key, value in tags.items() %}
+      {{ key }} = "{{ value }}"
+      {% endfor %}
+    }
+  }
+}

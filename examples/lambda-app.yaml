@@ -1,0 +1,88 @@
+# Lambda Function Deployment Configuration
+# App teams fill this out to deploy their serverless function
+
+deployment:
+  name: "my-lambda-function"
+  environment: "prod"
+  region: "us-east-1"
+  service_type: "lambda"
+
+# Terraform Backend Configuration
+backend:
+  bucket: "my-terraform-state-bucket"
+  key: "apps/my-lambda-function/prod/terraform.tfstate"
+  region: "us-east-1"
+  dynamodb_table: "terraform-state-lock"
+
+# Lambda Configuration
+lambda:
+  function_name: "my-lambda-function"
+  description: "My serverless function for processing events"
+  runtime: "python3.11"
+  handler: "index.lambda_handler"
+  
+  # Code Configuration
+  code:
+    # Option 1: Local script/directory
+    script_path: "./src/lambda_function.py"
+    # Option 2: Script directory (will be zipped)
+    # script_dir: "./src"
+    # Option 3: Pre-built zip
+    # zip_file: "./dist/function.zip"
+    # Option 4: Container image
+    # image_uri: "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-lambda:latest"
+    # package_type: "Image"  # Default is "Zip"
+  
+  # Resource Configuration
+  memory_size: 512
+  timeout: 300
+  reserved_concurrent_executions: 10
+  
+  # Environment Variables
+  environment:
+    variables:
+      ENV: "prod"
+      LOG_LEVEL: "info"
+      DB_HOST: "mydb.cluster-abc123.us-east-1.rds.amazonaws.com"
+  
+  # IAM Role
+  iam:
+    role_arn: "arn:aws:iam::123456789012:role/my-lambda-execution-role"
+  
+  # VPC Configuration (Optional)
+  vpc:
+    subnet_ids:
+      - "subnet-0123456789abcdef0"
+      - "subnet-0123456789abcdef1"
+    security_group_ids:
+      - "sg-0123456789abcdef0"
+  
+  # Layers (Optional)
+  layers:
+    - "arn:aws:lambda:us-east-1:123456789012:layer:my-layer:1"
+  
+  # Event Triggers (Optional)
+  triggers:
+    - type: "cloudwatch_event"
+      schedule: "rate(5 minutes)"
+      enabled: true
+    # - type: "s3"
+    #   bucket: "my-bucket"
+    #   events: ["s3:ObjectCreated:*"]
+    # - type: "api_gateway"
+    #   api_id: "abc123xyz"
+    #   route_key: "POST /process"
+  
+  # Dead Letter Queue (Optional)
+  dlq:
+    target_arn: "arn:aws:sqs:us-east-1:123456789012:my-lambda-dlq"
+  
+  # Encryption (Optional)
+  kms_key_arn: "arn:aws:kms:us-east-1:123456789012:key/abc-123-xyz"
+
+# Tags
+tags:
+  Project: "MyLambdaApp"
+  Team: "BackendTeam"
+  Environment: "prod"
+  ManagedBy: "Terraform-PaaS"

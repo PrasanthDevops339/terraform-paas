@@ -1,0 +1,78 @@
+# ECS Fargate Application Deployment Configuration
+# App teams fill this out to deploy their containerized application
+
+deployment:
+  name: "my-app"
+  environment: "dev"
+  region: "us-east-1"
+  service_type: "ecs-fargate"
+
+# Terraform Backend Configuration
+backend:
+  bucket: "my-terraform-state-bucket"
+  key: "apps/my-app/dev/terraform.tfstate"
+  region: "us-east-1"
+  dynamodb_table: "terraform-state-lock"
+
+# ECS Fargate Configuration
+ecs:
+  cluster_name: "my-app-cluster"
+  create_cluster: true
+  
+  # Container Configuration
+  container:
+    name: "my-app-container"
+    image: "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-app:latest"
+    cpu: 256
+    memory: 512
+    port: 8080
+    
+    environment:
+      - name: "ENV"
+        value: "dev"
+      - name: "LOG_LEVEL"
+        value: "info"
+    
+    secrets:
+      - name: "DB_PASSWORD"
+        valueFrom: "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-app-db-password"
+
+  # Service Configuration
+  service:
+    desired_count: 2
+    load_balanced: true
+    health_check_grace_period: 60
+    
+  # Auto Scaling
+  autoscaling:
+    enabled: true
+    min_capacity: 2
+    max_capacity: 10
+    target_cpu_utilization: 70
+    target_memory_utilization: 80
+
+  # Networking
+  network:
+    vpc_id: "vpc-0123456789abcdef0"
+    subnets:
+      - "subnet-0123456789abcdef0"
+      - "subnet-0123456789abcdef1"
+    security_groups:
+      - "sg-0123456789abcdef0"
+  
+  # Load Balancer
+  load_balancer:
+    target_group_arn: "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/my-app-tg/abc123"
+    container_port: 8080
+
+  # IAM Roles
+  iam:
+    execution_role_arn: "arn:aws:iam::123456789012:role/ecsTaskExecutionRole"
+    task_role_arn: "arn:aws:iam::123456789012:role/my-app-task-role"
+
+# Tags
+tags:
+  Project: "MyApp"
+  Team: "PlatformTeam"
+  Environment: "dev"
+  ManagedBy: "Terraform-PaaS"

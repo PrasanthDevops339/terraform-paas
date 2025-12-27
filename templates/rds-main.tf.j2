@@ -1,0 +1,166 @@
+# ========================================
+# RDS Database Deployment
+# Generated from: {{ deployment.name }}
+# Service Type: {{ deployment.service_type }}
+# Environment: {{ deployment.environment }}
+# ========================================
+
+module "rds_instance" {
+  source = "git::https://github.com/PrasanthDevops339/AWS-Terraform-Playground.git//Terrafrom-AWS-Prasanth/terraform-aws-rds?ref=main"
+  
+  # Database Identification
+  identifier = "{{ rds.identifier }}"
+  
+  # Engine Configuration
+  engine         = "{{ rds.engine }}"
+  engine_version = "{{ rds.engine_version }}"
+  instance_class = "{{ rds.instance_class }}"
+  
+  # Storage Configuration
+  allocated_storage = {{ rds.storage.allocated_storage }}
+  storage_type      = "{{ rds.storage.storage_type }}"
+  storage_encrypted = {{ rds.storage.storage_encrypted | lower }}
+  {% if rds.storage.kms_key_id %}
+  kms_key_id = "{{ rds.storage.kms_key_id }}"
+  {% endif %}
+  {% if rds.storage.iops %}
+  iops = {{ rds.storage.iops }}
+  {% endif %}
+  
+  # Database Configuration
+  db_name  = "{{ rds.database.name }}"
+  username = "{{ rds.database.username }}"
+  port     = {{ rds.database.port }}
+  {% if rds.database.manage_master_user_password %}
+  manage_master_user_password = true
+  {% endif %}
+  
+  # Networking
+  db_subnet_group_name   = aws_db_subnet_group.main.name
+  vpc_security_group_ids = [
+    {% for sg in rds.network.security_group_ids %}
+    "{{ sg }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  publicly_accessible = {{ rds.network.publicly_accessible | lower }}
+  
+  # High Availability
+  multi_az = {{ rds.multi_az | lower }}
+  
+  # Backup Configuration
+  backup_retention_period = {{ rds.backup.backup_retention_period }}
+  backup_window          = "{{ rds.backup.backup_window }}"
+  maintenance_window     = "{{ rds.backup.maintenance_window }}"
+  delete_automated_backups = {{ rds.backup.delete_automated_backups | lower }}
+  skip_final_snapshot    = {{ rds.backup.skip_final_snapshot | lower }}
+  {% if not rds.backup.skip_final_snapshot %}
+  final_snapshot_identifier = "{{ rds.backup.final_snapshot_identifier }}"
+  {% endif %}
+  
+  # Performance Insights
+  {% if rds.performance_insights.enabled %}
+  performance_insights_enabled          = true
+  performance_insights_retention_period = {{ rds.performance_insights.retention_period }}
+  {% if rds.performance_insights.kms_key_id %}
+  performance_insights_kms_key_id = "{{ rds.performance_insights.kms_key_id }}"
+  {% endif %}
+  {% endif %}
+  
+  # Monitoring
+  {% if rds.monitoring.enabled_cloudwatch_logs_exports %}
+  enabled_cloudwatch_logs_exports = [
+    {% for log_type in rds.monitoring.enabled_cloudwatch_logs_exports %}
+    "{{ log_type }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  {% endif %}
+  {% if rds.monitoring.monitoring_interval %}
+  monitoring_interval = {{ rds.monitoring.monitoring_interval }}
+  monitoring_role_arn = "{{ rds.monitoring.monitoring_role_arn }}"
+  {% endif %}
+  
+  # Parameter Group
+  {% if rds.parameter_group %}
+  parameter_group_name = aws_db_parameter_group.main.name
+  {% endif %}
+  
+  # Additional Settings
+  auto_minor_version_upgrade = {{ rds.auto_minor_version_upgrade | lower }}
+  allow_major_version_upgrade = {{ rds.allow_major_version_upgrade | lower }}
+  apply_immediately = {{ rds.apply_immediately | lower }}
+  deletion_protection = {{ rds.deletion_protection | lower }}
+  
+  {% if rds.iam_database_authentication_enabled %}
+  iam_database_authentication_enabled = true
+  {% endif %}
+  
+  # Tags
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+# DB Subnet Group
+resource "aws_db_subnet_group" "main" {
+  name       = "{{ rds.identifier }}-subnet-group"
+  subnet_ids = [
+    {% for subnet in rds.network.subnet_ids %}
+    "{{ subnet }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  
+  tags = {
+    Name = "{{ rds.identifier }}-subnet-group"
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+{% if rds.parameter_group %}
+# DB Parameter Group
+resource "aws_db_parameter_group" "main" {
+  name   = "{{ rds.parameter_group.name }}"
+  family = "{{ rds.parameter_group.family }}"
+  
+  {% for param in rds.parameter_group.parameters %}
+  parameter {
+    name  = "{{ param.name }}"
+    value = "{{ param.value }}"
+  }
+  {% endfor %}
+  
+  tags = {
+    Name = "{{ rds.parameter_group.name }}"
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+{% endif %}
+
+{% if read_replicas %}
+# Read Replicas
+{% for replica in read_replicas %}
+resource "aws_db_instance" "replica_{{ loop.index }}" {
+  identifier     = "{{ replica.identifier }}"
+  replicate_source_db = module.rds_instance.db_instance_id
+  instance_class = "{{ replica.instance_class }}"
+  
+  {% if replica.availability_zone %}
+  availability_zone = "{{ replica.availability_zone }}"
+  {% endif %}
+  
+  skip_final_snapshot = true
+  
+  tags = {
+    Name = "{{ replica.identifier }}"
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+{% endfor %}
+{% endif %}

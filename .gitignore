@@ -1,0 +1,49 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+.terraform.lock.hcl
+tfplan
+crash.log
+override.tf
+override.tf.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Deployment outputs
+deployments/*/
+!deployments/.gitkeep
+
+# Custom configs (keep examples)
+config/*.yaml
+config/*.yml
+!config/.gitkeep
+
+# Logs
+*.log
+
+# AWS
+.aws/
+
+# Temporary files
+tmp/
+temp/
+*.tmp

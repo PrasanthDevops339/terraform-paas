@@ -1,0 +1,86 @@
+# Outputs for {{ deployment.service_type | upper }}
+
+{% if deployment.service_type == 'ecs-fargate' %}
+output "ecs_cluster_id" {
+  description = "The Amazon Resource Name (ARN) that identifies the cluster"
+  value       = module.ecs_fargate.cluster_id
+}
+
+output "ecs_cluster_name" {
+  description = "The name of the cluster"
+  value       = module.ecs_fargate.cluster_name
+}
+
+output "ecs_service_id" {
+  description = "The Amazon Resource Name (ARN) that identifies the service"
+  value       = module.ecs_fargate.service_id
+}
+
+output "task_definition_arn" {
+  description = "Full ARN of the Task Definition"
+  value       = module.ecs_fargate.task_definition_arn
+}
+
+{% elif deployment.service_type == 'lambda' %}
+output "lambda_function_arn" {
+  description = "The ARN of the Lambda function"
+  value       = module.lambda_function.lambda_function_arn
+}
+
+output "lambda_function_name" {
+  description = "The name of the Lambda function"
+  value       = module.lambda_function.lambda_function_name
+}
+
+output "lambda_function_invoke_arn" {
+  description = "The Invoke ARN of the Lambda function"
+  value       = module.lambda_function.lambda_function_invoke_arn
+}
+
+output "lambda_role_arn" {
+  description = "The ARN of the IAM role created for the Lambda function"
+  value       = "{{ lambda.iam.role_arn }}"
+}
+
+{% elif deployment.service_type == 'rds' %}
+output "db_instance_id" {
+  description = "The RDS instance ID"
+  value       = module.rds_instance.db_instance_id
+}
+
+output "db_instance_endpoint" {
+  description = "The connection endpoint"
+  value       = module.rds_instance.db_instance_endpoint
+}
+
+output "db_instance_address" {
+  description = "The address of the RDS instance"
+  value       = module.rds_instance.db_instance_address
+}
+
+output "db_instance_arn" {
+  description = "The ARN of the RDS instance"
+  value       = module.rds_instance.db_instance_arn
+}
+
+output "db_name" {
+  description = "The database name"
+  value       = "{{ rds.database.name }}"
+}
+
+output "db_port" {
+  description = "The database port"
+  value       = {{ rds.database.port }}
+}
+
+{% if read_replicas %}
+output "read_replica_endpoints" {
+  description = "The connection endpoints for read replicas"
+  value = [
+    {% for replica in read_replicas %}
+    aws_db_instance.replica_{{ loop.index }}.endpoint{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+}
+{% endif %}
+{% endif %}

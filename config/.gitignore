@@ -1,0 +1,7 @@
+# Add your custom configurations here
+# Example: my-app.yaml, my-lambda.yaml, etc.
+*.yaml
+*.yml
+
+# But keep the .gitkeep
+!.gitkeep

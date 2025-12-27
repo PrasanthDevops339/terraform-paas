@@ -1,0 +1,151 @@
+# ========================================
+# ECS Fargate Deployment
+# Generated from: {{ deployment.name }}
+# Service Type: {{ deployment.service_type }}
+# Environment: {{ deployment.environment }}
+# ========================================
+
+module "ecs_fargate" {
+  source = "git::https://github.com/PrasanthDevops339/AWS-Terraform-Playground.git//Terrafrom-AWS-Prasanth/terraform-aws-ecs-fargate?ref=main"
+  
+  # Cluster Configuration
+  create_cluster = {{ ecs.create_cluster | lower }}
+  cluster_name   = "{{ ecs.cluster_name }}"
+  
+  cluster_settings = [
+    {
+      name  = "containerInsights"
+      value = "enabled"
+    }
+  ]
+  
+  # Container Configuration
+  container_config = {
+    container_name = "{{ ecs.container.name }}"
+    container_image = "{{ ecs.container.image }}"
+    
+    cpu    = {{ ecs.container.cpu }}
+    memory = {{ ecs.container.memory }}
+    
+    essential = true
+    
+    portMappings = [{
+      containerPort = {{ ecs.container.port }}
+      protocol      = "tcp"
+    }]
+    
+    {% if ecs.container.environment %}
+    environment = [
+      {% for env in ecs.container.environment %}
+      {
+        name  = "{{ env.name }}"
+        value = "{{ env.value }}"
+      }{{ "," if not loop.last else "" }}
+      {% endfor %}
+    ]
+    {% endif %}
+    
+    {% if ecs.container.secrets %}
+    secrets = [
+      {% for secret in ecs.container.secrets %}
+      {
+        name      = "{{ secret.name }}"
+        valueFrom = "{{ secret.valueFrom }}"
+      }{{ "," if not loop.last else "" }}
+      {% endfor %}
+    ]
+    {% endif %}
+    
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = "/ecs/{{ ecs.cluster_name }}/{{ ecs.container.name }}"
+        "awslogs-region"        = "{{ deployment.region }}"
+        "awslogs-stream-prefix" = "ecs"
+      }
+    }
+    
+    {% if ecs.iam.execution_role_arn %}
+    execution_role_arn = "{{ ecs.iam.execution_role_arn }}"
+    {% endif %}
+    
+    {% if ecs.iam.task_role_arn %}
+    task_role_arn = "{{ ecs.iam.task_role_arn }}"
+    {% endif %}
+  }
+  
+  # Service Configuration
+  {% if ecs.service.load_balanced %}
+  load_balanced = true
+  {% endif %}
+  
+  task_container_port = {{ ecs.container.port }}
+  
+  {% if ecs.load_balancer %}
+  target_groups = [{
+    target_group_arn = "{{ ecs.load_balancer.target_group_arn }}"
+    container_name   = "{{ ecs.container.name }}"
+    container_port   = {{ ecs.load_balancer.container_port }}
+  }]
+  {% endif %}
+  
+  # Networking
+  vpc_id = "{{ ecs.network.vpc_id }}"
+  
+  subnets = [
+    {% for subnet in ecs.network.subnets %}
+    "{{ subnet }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  
+  {% if ecs.network.security_groups %}
+  security_groups = [
+    {% for sg in ecs.network.security_groups %}
+    "{{ sg }}"{{ "," if not loop.last else "" }}
+    {% endfor %}
+  ]
+  {% endif %}
+  
+  # Service Scaling
+  {% if ecs.service.desired_count %}
+  desired_count = {{ ecs.service.desired_count }}
+  {% endif %}
+  
+  {% if ecs.service.health_check_grace_period %}
+  health_check_grace_period_seconds = {{ ecs.service.health_check_grace_period }}
+  {% endif %}
+  
+  # Auto Scaling
+  {% if ecs.autoscaling and ecs.autoscaling.enabled %}
+  enable_autoscaling = true
+  min_capacity       = {{ ecs.autoscaling.min_capacity }}
+  max_capacity       = {{ ecs.autoscaling.max_capacity }}
+  
+  {% if ecs.autoscaling.target_cpu_utilization %}
+  target_cpu_value = {{ ecs.autoscaling.target_cpu_utilization }}
+  {% endif %}
+  
+  {% if ecs.autoscaling.target_memory_utilization %}
+  target_memory_value = {{ ecs.autoscaling.target_memory_utilization }}
+  {% endif %}
+  {% endif %}
+  
+  # Tags
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
+
+# CloudWatch Log Group for ECS
+resource "aws_cloudwatch_log_group" "ecs_logs" {
+  name              = "/ecs/{{ ecs.cluster_name }}/{{ ecs.container.name }}"
+  retention_in_days = 30
+  
+  tags = {
+    {% for key, value in tags.items() %}
+    {{ key }} = "{{ value }}"
+    {% endfor %}
+  }
+}
